@@ -1,0 +1,15 @@
+POST http://localhost:8700/api/reports/69077953b29fa5237d7fc907/submissions
+x-auth-token: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjY4ZmZkOTc3ZjYyNWZjZGYzM2FhMDQ3ZCIsInJvbGUiOiJ1c2VyIiwiaWF0IjoxNzYyMTE3MTMyLCJleHAiOjE3NjIxMjQzMzJ9.yM0HOgVZ2XDDdk8Yva7WWjx3ZKCV0CmMbiqj74l9VY0
+Content-Type: multipart/form-data; boundary=REST_CLIENT_BOUNDARY_V2
+
+--REST_CLIENT_BOUNDARY_V2
+Content-Disposition: form-data; name="period"
+
+daily
+
+--REST_CLIENT_BOUNDARY_V2
+Content-Disposition: form-data; name="file"; filename="report_v2.xlsx"
+
+< ./report_v2.xlsx
+
+--REST_CLIENT_BOUNDARY_V2--
