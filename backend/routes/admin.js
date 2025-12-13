@@ -5,6 +5,12 @@ import User from "../models/User.js";         // User model
 
 const router = express.Router();
 
+// Route allowing -manager- to see the list of users then assign roles 
+router.get("/users", auth, allowRoles('manager'), async (req, res) => {
+  const users = await User.find().select("-password");
+  res.json(users);
+});
+
 /* ---------------------------------
    ROUTE: UPDATE USER ROLE
    PUT /api/admin/users/:userId/role

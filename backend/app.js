@@ -18,6 +18,7 @@ app.use("/api/review", reviewRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/reports", reportRoutes);
+app.use("/uploads", express.static("uploads")); // Express serves file from uploads local directory 
 
 app.get("/", (req, res) => {
   res.send("API running successfully ,will keep designing best project for you guys , here Chris writing");

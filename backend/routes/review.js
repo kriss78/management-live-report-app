@@ -1,4 +1,5 @@
 import express from "express";
+import mongoose from "mongoose"; //needed for ObjectId conversion as needed
 import auth from "../middleware/auth.js";
 import { allowRoles } from "../middleware/roles.js";
 import Submission from "../models/Submission.js";
@@ -36,21 +37,33 @@ router.get("/", auth, allowRoles("reviewer", "manager"), async (req, res) => {
         const submissions = await Submission.find(findQuery)
             .populate({
                 path: 'reportId',
-                select: 'title description status' 
+                select: 'title description status department period'  // added department and period
             })
+            // Populate the author of the submission
+            .populate({
+              path: 'submittedBy',
+              select: 'username' //may add user 'name role'
+            })  
             .sort({ createdAt: 1 })
-            .select("submittedBy status createdAt"); 
+            .select("submittedBy fileUrl status createdAt remarks"); // include fileUrl and remarks
 
         // 3. Map the data to a clean format for the frontend
         const reviewList = submissions
-            .filter(sub => sub.reportId) // Ensure parent report exists
+            .filter(sub => sub.reportId) // Ensuring  parent report exists
             .map(sub => ({
                 _id: sub._id,
+                reportId: sub.reportId._id, // ID of the parent Report
                 title: sub.reportId.title,
                 description: sub.reportId.description,
-                status: sub.status, // Include the current submission status
-                submittedAt: sub.createdAt
+
+                department: sub.reportId.department, // added
+                period: sub.reportId.period,         // added
+                fileUrl: sub.fileUrl, //added Include the submission file URL
+                status: sub.status, //added Include the current submission status
+                
+                submittedAt: sub.createdAt,
                 // Note: Frontend will need to fetch authorName separately if it requires it for the table view
+                author : sub.submittedBy ? sub.submittedBy.username : 'N/A', //added  Access the populated username
             }));
 
         res.json(reviewList);
@@ -104,8 +117,9 @@ router.get("/pending", auth, allowRoles("reviewer", "manager"), async (req, res)
   router.post("/:submissionId/:action", auth, allowRoles("reviewer", "manager"), async (req, res) => {
   try {
     const { submissionId, action } = req.params;
-    //---logic added
-    const validActions = ["approve","reject"];
+
+    //---logic added + needs_correction
+    const validActions = ["approve","reject","needs_correction"];
     if (!validActions.includes(action)) {
         return res.status(400).json({ msg: "Invalid action. Use 'approve' or 'reject'." });
     }
@@ -118,6 +132,8 @@ router.get("/pending", auth, allowRoles("reviewer", "manager"), async (req, res)
 
     // Update submission and parent report status
     submission.status = newStatus;
+    submission.remarks = remarks || ""; // Store reviewer comments on the submission
+    submission.reviewedBy = req.user.id; // Track who reviewed it
     if (remarks) submission.remarks = remarks;
     await submission.save();
 
@@ -125,6 +141,7 @@ router.get("/pending", auth, allowRoles("reviewer", "manager"), async (req, res)
     const report = await Report.findById(submission.reportId);
     if (report) {
       report.status = newStatus;
+      report.lastReviewedAt = Date.now(); //added
       await report.save();
     }
     // --- send notification ---
@@ -138,7 +155,8 @@ router.get("/pending", auth, allowRoles("reviewer", "manager"), async (req, res)
     await Notification.create({
         userId: submission.submittedBy,
         senderId: req.user.id,
-        type: action,
+        type: action, // may use the up one , previous commented up
+        // if type is newStatus, message: `Your report "${report?.title || submission.reportId}" was marked as ${newStatus.replace('_', ' ')}.`
         targetId: submission.reportId, 
         message: `Your submission for report ${report?.title || submission.reportId} was ${action}d.`
       });
@@ -172,6 +190,7 @@ router.put("/:submissionId/confirm", auth, allowRoles("manager"), async (req, re
     if (report) {
       report.status = "published";
       report.confirmedBy = req.user.id;
+      report.publishedAt = Date.now(); //added to record publish time
       await report.save();
     }
     // --- manager publishes * notify original submitter ---
@@ -197,8 +216,12 @@ router.put("/:submissionId/confirm", auth, allowRoles("manager"), async (req, re
 router.get("/timeline/:reportId", auth, async (req, res) => {
   try {
     const list = await Submission.find({ reportId: req.params.reportId })
+      .populate ({
+        path: 'submittedBy',
+        select: 'username' //may add user 'name role too '
+      })
       .sort({ createdAt: 1 })
-      .select("fileUrl period status remarks createdAt updatedAt");
+      .select("fileUrl period status remarks createdAt updatedAt reviewdBy"); //added reviewdBy
 
     res.json(list);
   } catch (err) {

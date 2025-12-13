@@ -52,7 +52,7 @@ router.post("/", auth, upload.single("file"), async (req, res) => {
     res.status(500).json({ msg: err.message });
   }
 });
-
+        
 /* -------------------------
    ADD DAILY SUBMISSION
 -------------------------*/
@@ -121,7 +121,6 @@ router.get("/mine", auth, async (req, res) => {
 router.get("/mine", auth, async (req, res) => {
   try {
     const userId = new mongoose.Types.ObjectId(req.user.id);
-
     const list = await Report.aggregate([
          // 1. Filter reports submitted by the current user
         { $match: { submittedBy: userId } },
@@ -160,12 +159,6 @@ router.get("/mine", auth, async (req, res) => {
     res.status(500).json({ msg: "Error loading reports", error: err.message });
   }
 });
-
-/* -------------------------
-   ... rest of the routes ...
--------------------------*/
-
-
 
 /* -------------------------
    SYSTEM SUMMARY (Reports.jsx dashboard)
